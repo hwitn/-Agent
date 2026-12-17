@@ -2,21 +2,22 @@
 
 - MySQL 主键 BIGINT UNSIGNED 自增，SQLite 测试回落为 INTEGER；
 - 时间统一 DATETIME(6)（MySQL 微秒精度），无时区，应用层按 UTC 读写；
-- AuditMixin：全审计字段 + 乐观锁 version + 软删除；
+- AuditMixin：全审计字段 + 乐观锁 lock_version + 软删除；
 - AppendOnlyMixin：仅追加历史表用（无 updated 字段，禁止 UPDATE）。
+
+注意：设计文档第三节将乐观锁列命名为 ``version``，但 11.7 products 与
+11.19 knowledge_articles 均含业务列 ``version``（产品/文档版本号），二者冲突。
+经评估，业务列语义明确且被索引/检索逻辑引用，故将乐观锁列重命名为
+``lock_version``（仅本处单点变更，Service 层按此名做 ``WHERE lock_version = ?``
+并发校验）。此为对设计文档的有意偏离，已记录待评审确认。
 """
 
-from __future__ import annotations
-
-from typing import TYPE_CHECKING
+from datetime import datetime
 
 from sqlalchemy import BigInteger, Boolean, DateTime, Integer, String
 from sqlalchemy.dialects.mysql import BIGINT as MySQLBIGINT
 from sqlalchemy.dialects.mysql import DATETIME as MySQLDateTime
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
-
-if TYPE_CHECKING:
-    from datetime import datetime
 
 
 class Base(DeclarativeBase):
@@ -30,7 +31,10 @@ def _utcnow() -> datetime:
 
 
 # 跨方言列类型：生产 MySQL 用 BIGINT UNSIGNED / DATETIME(6)，测试 SQLite 回落
-PK_BIGINT = BigInteger().with_variant(MySQLBIGINT(unsigned=True), "mysql")
+# SQLite 下主键必须编译为 INTEGER 才能成为 rowid 别名并自增（BIGINT 不会自增）。
+PK_BIGINT = (
+    BigInteger().with_variant(MySQLBIGINT(unsigned=True), "mysql").with_variant(Integer, "sqlite")
+)
 UTC_DATETIME = DateTime(timezone=False).with_variant(MySQLDateTime(fsp=6), "mysql")
 
 
@@ -51,7 +55,7 @@ class AuditMixin:
     updated_by: Mapped[str] = mapped_column(
         String(64), default="system", onupdate="system", nullable=False
     )
-    version: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    lock_version: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     is_deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
 

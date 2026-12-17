@@ -38,10 +38,15 @@ AsyncSessionLocal = async_sessionmaker(
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
-    """FastAPI 依赖：每个请求一个会话，结束自动关闭。"""
+    """FastAPI 依赖：每个请求一个会话、一个事务；成功统一提交，异常自动回滚。
+
+    事务边界（策略 B）：Service 层只做 flush（Repository 已封装），不碰
+    commit/rollback；一个请求内跨多个 Repository 的写操作天然同事务。
+    """
     async with AsyncSessionLocal() as session:
         try:
             yield session
+            await session.commit()
         except Exception:
             await session.rollback()
             raise

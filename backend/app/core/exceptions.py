@@ -68,6 +68,18 @@ class ForbiddenError(AppError):
         super().__init__(ErrorCode.FORBIDDEN, message, http_status=403)
 
 
+class TokenRevokedError(AppError):
+    """token 已被吊销（jti 在黑名单），对应登出/刷新轮换后失效。"""
+
+    def __init__(self, message: str = "登录已失效，请重新登录") -> None:
+        super().__init__(ErrorCode.TOKEN_REVOKED, message, http_status=401)
+
+
 class NotFoundError(AppError):
     def __init__(self, message: str = "资源不存在") -> None:
         super().__init__(ErrorCode.RESOURCE_NOT_FOUND, message, http_status=404)
+
+
+class ConcurrencyConflictError(AppError):
+    def __init__(self, message: str = "数据已被他人修改，请刷新后重试") -> None:
+        super().__init__(ErrorCode.CONCURRENCY_CONFLICT, message, http_status=409)

@@ -36,12 +36,15 @@ def verify_password(password: str, hashed: str) -> bool:
         return False
 
 
-def create_access_token(subject: str, roles: list[str] | None = None) -> tuple[str, str]:
-    """返回 (token, jti)。"""
+def create_access_token(
+    subject: str, roles: list[str] | None = None, username: str = ""
+) -> tuple[str, str]:
+    """返回 (token, jti)。``username`` 一并写入 claim，供审计字段直接落库。"""
     jti = _new_jti()
     expire = utcnow() + timedelta(minutes=settings.jwt_access_token_expire_minutes)
     payload = {
         "sub": str(subject),
+        "username": username,
         "roles": roles or [],
         "jti": jti,
         "type": "access",
@@ -65,9 +68,7 @@ def create_refresh_token(subject: str) -> tuple[str, str]:
 
 def decode_token(token: str) -> dict[str, Any]:
     try:
-        return jwt.decode(
-            token, settings.jwt_secret_key, algorithms=[settings.jwt_algorithm]
-        )
+        return jwt.decode(token, settings.jwt_secret_key, algorithms=[settings.jwt_algorithm])
     except jwt.ExpiredSignatureError as err:
         raise AppError(ErrorCode.TOKEN_EXPIRED, "token 已过期", http_status=401) from err
     except jwt.InvalidTokenError as err:

@@ -31,7 +31,5 @@ def success(data: Any = None, message: str = "success", trace_id: str = "") -> d
     return {"code": 0, "message": message, "data": data, "trace_id": trace_id}
 
 
-def error(
-    code: int, message: str, trace_id: str = "", data: Any = None
-) -> dict[str, Any]:
+def error(code: int, message: str, trace_id: str = "", data: Any = None) -> dict[str, Any]:
     return {"code": code, "message": message, "data": data, "trace_id": trace_id}

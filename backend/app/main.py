@@ -20,6 +20,7 @@ from app.core.config import settings
 from app.core.exceptions import AppError, ErrorCode
 from app.core.logging import configure_logging, get_logger, get_trace_id
 from app.core.middleware import TRACE_ID_HEADER, TraceIDMiddleware
+from app.core.redis import close_redis
 from app.core.response import error as error_response
 
 if TYPE_CHECKING:
@@ -32,6 +33,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     logger = get_logger("startup")
     logger.info("app.startup", env=settings.app_env, app=settings.app_name)
     yield
+    await close_redis()
     logger.info("app.shutdown")
 
 

@@ -30,7 +30,11 @@ def get_current_user(
     sub = payload.get("sub")
     if not sub:
         raise UnauthorizedError("token 缺少主体声明")
-    return Principal(id=int(sub), roles=list(payload.get("roles", [])))
+    return Principal(
+        id=int(sub),
+        username=str(payload.get("username", "")),
+        roles=list(payload.get("roles", [])),
+    )
 
 
 def require_roles(*allowed_roles: str) -> Callable[..., Principal]:
