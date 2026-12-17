@@ -71,12 +71,16 @@ class Settings(BaseSettings):
     @computed_field  # type: ignore[prop-decorator]
     @property
     def database_url(self) -> str:
-        """异步 MySQL 连接串（asyncmy），密码做 URL 编码避免特殊字符破坏 DSN。"""
+        """异步 MySQL 连接串（asyncmy），密码做 URL 编码避免特殊字符破坏 DSN。
+
+        allow_public_key_retrieval=true：兼容 MySQL 8 默认的 caching_sha2_password
+        认证插件在非 TLS 本地连接下的公钥检索要求（生产应走 TLS 而非此参数）。
+        """
         pwd = urllib.parse.quote_plus(self.mysql_password)
         return (
             f"mysql+asyncmy://{self.mysql_user}:{pwd}"
             f"@{self.mysql_host}:{self.mysql_port}/{self.mysql_database}"
-            f"?charset={self.mysql_charset}"
+            f"?charset={self.mysql_charset}&allow_public_key_retrieval=true"
         )
 
     @computed_field  # type: ignore[prop-decorator]
@@ -87,7 +91,7 @@ class Settings(BaseSettings):
         return (
             f"mysql+pymysql://{self.mysql_user}:{pwd}"
             f"@{self.mysql_host}:{self.mysql_port}/{self.mysql_database}"
-            f"?charset={self.mysql_charset}"
+            f"?charset={self.mysql_charset}&allow_public_key_retrieval=true"
         )
 
     @computed_field  # type: ignore[prop-decorator]
