@@ -1,0 +1,18 @@
+# 统一文本文件行尾为 LF（跨平台协作标准，避免 Windows 检出产生假修改）
+* text=auto eol=lf
+
+# Windows 批处理 / 注册表脚本保持 CRLF（Windows 运行时需要）
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.reg text eol=crlf
+
+# 二进制文件不做行尾转换
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.gz binary
