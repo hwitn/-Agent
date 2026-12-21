@@ -30,8 +30,8 @@ class Settings(BaseSettings):
     # ===== 应用 =====
     app_env: str = "dev"
     app_name: str = "TicketAgent Backend"
-    app_host: str = "0.0.0.0"
-    app_port: int = 8000
+    app_host: str = "127.0.0.1"
+    app_port: int = 8001
     app_debug: bool = False
     api_v1_prefix: str = "/api/v1"
 
