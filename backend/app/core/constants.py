@@ -19,4 +19,27 @@ class RoleCode:
     AGENT = "agent"
 
 
-__all__ = ["RoleCode"]
+class PermCode:
+    """系统预置权限码（与 3h 种子数据一致，供后续细粒度权限门控引用）。
+
+    当前 13 个工具端点在 API 层以角色（``require_roles``）门控；权限码为
+    RBAC 基线数据，角色-权限关联矩阵与各端点允许角色一一对应，便于审计
+    与未来切换到 ``require_perms``。新增工具须在此补常量并同步种子。
+    """
+
+    CUSTOMER_IDENTIFY = "customer:identify"
+    REQUEST_CREATE = "request:create"
+    REQUEST_CLASSIFY = "request:classify"
+    KNOWLEDGE_SEARCH = "knowledge:search"
+    TICKET_CREATE = "ticket:create"
+    TICKET_ASSIGN = "ticket:assign"
+    ACTION_RECORD = "action:record"
+    TICKET_ESCALATE = "ticket:escalate"
+    TICKET_CONFIRM = "ticket:confirm"
+    TICKET_REOPEN = "ticket:reopen"
+    TICKET_CLOSE = "ticket:close"
+    TICKET_CHECK_SLA = "ticket:check_sla"
+    TICKET_RECOMMEND = "ticket:recommend"
+
+
+__all__ = ["PermCode", "RoleCode"]
