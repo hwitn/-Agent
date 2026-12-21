@@ -7,26 +7,47 @@ from typing import TYPE_CHECKING
 from fastapi import Depends, Header
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app.core.exceptions import ForbiddenError, UnauthorizedError
+from app.core.exceptions import ForbiddenError, TokenRevokedError, UnauthorizedError
+from app.core.redis import get_redis
 from app.core.security import decode_token
 from app.db.session import get_db
 from app.schemas.auth import Principal
+from app.services.token_blacklist import RedisTokenBlacklist, TokenBlacklist
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from redis.asyncio import Redis
+
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
-def get_current_user(
+async def get_token_blacklist(redis: Redis = Depends(get_redis)) -> TokenBlacklist:
+    """注入 token 黑名单实现。
+
+    生产路径走 Redis；单元测试通过 ``app.dependency_overrides`` 替换为
+    :class:`MemoryTokenBlacklist`，避免依赖真实 Redis（见阶段 3e）。
+    """
+    return RedisTokenBlacklist(redis)
+
+
+async def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    blacklist: TokenBlacklist = Depends(get_token_blacklist),
 ) -> Principal:
-    """从 Bearer token 解析当前用户。模型/用户表在阶段 1 建模前先返回声明主体。"""
+    """从 Bearer access token 解析当前用户，并校验 jti 未被吊销。
+
+    登出 / 刷新轮换后 jti 会被写入黑名单，此后同一 token 立即失效
+    （:class:`TokenRevokedError` → 40102）。
+    """
     if credentials is None or not credentials.credentials:
         raise UnauthorizedError()
     payload = decode_token(credentials.credentials)
     if payload.get("type") != "access":
         raise UnauthorizedError("token 类型错误")
+    jti = payload.get("jti")
+    if jti and await blacklist.revoked(str(jti)):
+        raise TokenRevokedError()
     sub = payload.get("sub")
     if not sub:
         raise UnauthorizedError("token 缺少主体声明")
@@ -35,6 +56,15 @@ def get_current_user(
         username=str(payload.get("username", "")),
         roles=list(payload.get("roles", [])),
     )
+
+
+def get_raw_access_token(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+) -> str:
+    """提取原始 access token 字符串（登出时据此取 jti 加入黑名单）。"""
+    if credentials is None or not credentials.credentials:
+        raise UnauthorizedError()
+    return credentials.credentials
 
 
 def require_roles(*allowed_roles: str) -> Callable[..., Principal]:
@@ -57,4 +87,11 @@ def get_idempotency_key(
     return idempotency_key
 
 
-__all__ = ["get_current_user", "get_db", "get_idempotency_key", "require_roles"]
+__all__ = [
+    "get_current_user",
+    "get_db",
+    "get_idempotency_key",
+    "get_raw_access_token",
+    "get_token_blacklist",
+    "require_roles",
+]

@@ -5,6 +5,7 @@ from __future__ import annotations
 from app.api.v1.deps import get_current_user
 from app.core.security import create_access_token, decode_token
 from app.schemas.auth import Principal
+from app.services.token_blacklist import MemoryTokenBlacklist
 from fastapi.security import HTTPAuthorizationCredentials
 
 
@@ -21,10 +22,10 @@ def test_access_token_username_defaults_empty() -> None:
     assert decode_token(token)["username"] == ""
 
 
-def test_get_current_user_parses_username() -> None:
+async def test_get_current_user_parses_username() -> None:
     token, _ = create_access_token("42", roles=["csr"], username="bob")
     creds = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
-    principal = get_current_user(creds)
+    principal = await get_current_user(creds, MemoryTokenBlacklist())
     assert isinstance(principal, Principal)
     assert principal.id == 42
     assert principal.username == "bob"
