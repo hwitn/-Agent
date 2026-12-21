@@ -40,9 +40,7 @@ async def identify_customer(
     contract_no: str | None = Query(default=None),
     customer_name: str | None = Query(default=None),
     principal: Principal = Depends(
-        require_roles(
-            RoleCode.SERVICE_DESK, RoleCode.AGENT, RoleCode.ADMIN, RoleCode.QUALITY
-        )
+        require_roles(RoleCode.SERVICE_DESK, RoleCode.AGENT, RoleCode.ADMIN, RoleCode.QUALITY)
     ),
     session: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:

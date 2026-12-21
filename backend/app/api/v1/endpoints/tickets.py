@@ -74,9 +74,7 @@ async def assign_ticket(
     ticket_id: int,
     body: TicketAssign,
     principal: Principal = Depends(
-        require_roles(
-            RoleCode.SERVICE_DESK, RoleCode.TECH_LEAD, RoleCode.ADMIN, RoleCode.AGENT
-        )
+        require_roles(RoleCode.SERVICE_DESK, RoleCode.TECH_LEAD, RoleCode.ADMIN, RoleCode.AGENT)
     ),
     session: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
@@ -93,9 +91,7 @@ async def assign_ticket(
 async def record_service_action(
     ticket_id: int,
     body: ServiceActionCreate,
-    principal: Principal = Depends(
-        require_roles(RoleCode.FIELD_ENGINEER, RoleCode.SERVICE_DESK)
-    ),
+    principal: Principal = Depends(require_roles(RoleCode.FIELD_ENGINEER, RoleCode.SERVICE_DESK)),
     session: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     action = await ServiceActionService(session, principal).create(body)
@@ -135,16 +131,12 @@ async def request_customer_confirmation(
     ticket_id: int,
     body: RequestConfirmation,
     principal: Principal = Depends(
-        require_roles(
-            RoleCode.SERVICE_DESK, RoleCode.FIELD_ENGINEER, RoleCode.AGENT
-        )
+        require_roles(RoleCode.SERVICE_DESK, RoleCode.FIELD_ENGINEER, RoleCode.AGENT)
     ),
     session: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     payload = TicketStateChange(lock_version=body.lock_version, reason=body.reason)
-    ticket = await TicketService(session, principal).request_confirmation(
-        ticket_id, payload
-    )
+    ticket = await TicketService(session, principal).request_confirmation(ticket_id, payload)
     return success(snapshot(ticket), trace_id=get_trace_id())
 
 
@@ -158,9 +150,7 @@ async def reopen_ticket(
     ticket_id: int,
     body: TicketReopen,
     principal: Principal = Depends(
-        require_roles(
-            RoleCode.SERVICE_DESK, RoleCode.TECH_LEAD, RoleCode.ADMIN, RoleCode.AGENT
-        )
+        require_roles(RoleCode.SERVICE_DESK, RoleCode.TECH_LEAD, RoleCode.ADMIN, RoleCode.AGENT)
     ),
     session: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
@@ -178,9 +168,7 @@ async def close_ticket(
     ticket_id: int,
     body: TicketClose,
     principal: Principal = Depends(
-        require_roles(
-            RoleCode.SERVICE_DESK, RoleCode.TECH_LEAD, RoleCode.ADMIN, RoleCode.AGENT
-        )
+        require_roles(RoleCode.SERVICE_DESK, RoleCode.TECH_LEAD, RoleCode.ADMIN, RoleCode.AGENT)
     ),
     session: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
@@ -224,15 +212,11 @@ async def recommend_assignee(
     region: str | None = Query(default=None),
     limit: int = Query(default=5, ge=1, le=20),
     principal: Principal = Depends(
-        require_roles(
-            RoleCode.SERVICE_DESK, RoleCode.TECH_LEAD, RoleCode.ADMIN, RoleCode.AGENT
-        )
+        require_roles(RoleCode.SERVICE_DESK, RoleCode.TECH_LEAD, RoleCode.ADMIN, RoleCode.AGENT)
     ),
     session: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    result = await DispatchRecommendationService(
-        session, principal
-    ).recommend_for_ticket(
+    result = await DispatchRecommendationService(session, principal).recommend_for_ticket(
         ticket_id,
         category=category,
         product_id=product_id,

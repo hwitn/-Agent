@@ -22,6 +22,4 @@ api_v1_router.include_router(auth.router, prefix="/auth", tags=["auth"])
 api_v1_router.include_router(tickets.router, prefix="/tickets", tags=["tickets"])
 api_v1_router.include_router(customers.router, prefix="/customers", tags=["customers"])
 api_v1_router.include_router(requests.router, prefix="/requests", tags=["requests"])
-api_v1_router.include_router(
-    knowledge.router, prefix="/knowledge", tags=["knowledge"]
-)
+api_v1_router.include_router(knowledge.router, prefix="/knowledge", tags=["knowledge"])
