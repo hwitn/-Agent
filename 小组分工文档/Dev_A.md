@@ -11,7 +11,7 @@
 
 | 块 | 负责内容 | 状态 |
 | --- | --- | --- |
-| 块 2 · 域一 | 权限与主数据 + 客户合同：10 张业务表 + 2 张横切表（`audit_log` / `agent_tool_events`）的 ORM / 迁移 / Repository / Service / 4 个工具 API / RBAC 落地 / 对应测试与种子 | ⏳ 待启动（前置：MySQL 连通） |
+| 块 2 · 域一 | 权限与主数据 + 客户合同：10 张业务表 + 2 张横切表（`audit_log` / `agent_tool_events`）的 ORM / 迁移 / Repository / Service / 3 个工具 API / RBAC 落地 / 对应测试与种子 | ⏳ 待启动（前置：MySQL 连通） |
 | 块 3 | Agent 智能编排：状态图、主控、4 子 Agent、规则引擎、工具封装与审计链、LangGraph 联调 | 🔲 依赖块 2 |
 
 **核心定位**：Dev_A 是「数据准入 + 智能大脑」的负责人——管住谁能进系统（RBAC）、客户与合同的真实数据、以及 Agent 如何思考与调度工具。
@@ -29,14 +29,15 @@
 | 主数据 | `products` | 产品主数据（对接销售系统预留） |
 | 客户与合同 | `customers` / `sla_policies` / `service_contracts` | 客户、SLA 策略、服务合同 |
 
-### 2.2 负责的工具 API（4 个）
+### 2.2 负责的工具 API（3 个）
+
+> 原工具 2 `get_service_contract`（合同查询）已确认由 `identify_customer` 返回的合同列表覆盖，不再单独暴露端点；其名额由 Dev_B 的 `create_service_request`（报障入库）替代，工具总数仍为 13（Dev_A 3 + Dev_B 10）。
 
 | 序号 | API | 用途 | 依赖表 |
 | --- | --- | --- | --- |
-| 1 | `identify_customer` | 客户识别（按手机号/合同号/名称） | `customers` / `service_contracts` |
-| 2 | `get_service_contract` | 合同查询（含 SLA 等级、有效期） | `service_contracts` / `sla_policies` |
-| 3 | `check_sla_deadline` | 检查 SLA 时限（基于合同与工单创建时间） | `sla_policies` / `service_contracts` / `service_tickets`（只读 Dev_B 表） |
-| 4 | `recommend_assignee` | 推荐处理人（基于技能、负载、区域） | `staff` / `ticket_assignments`（只读 Dev_B 表） |
+| 1 | `identify_customer` | 客户识别（按手机号/合同号/名称，含其合同列表） | `customers` / `service_contracts` |
+| 2 | `check_sla_deadline` | 检查 SLA 时限（基于合同与工单创建时间） | `sla_policies` / `service_contracts` / `service_tickets`（只读 Dev_B 表） |
+| 3 | `recommend_assignee` | 推荐处理人（基于技能、负载、区域） | `staff` / `ticket_assignments`（只读 Dev_B 表） |
 
 > `check_sla_deadline` 与 `recommend_assignee` 需只读访问 Dev_B 域的 `service_tickets` / `ticket_assignments`，通过 Dev_B 暴露的只读 Repository 方法调用，**不跨层直连**。
 
@@ -55,9 +56,9 @@
 | 3a ORM 建模 | 在 `app/models/` 下新建 `rbac.py`、`staff.py`、`products.py`、`customer.py` 四个模型文件，定义 9 张表的 ORM（继承 `PKeyMixin` + `AuditMixin`） |
 | 3b 迁移生成 | **先于 Dev_B** 生成 Alembic 迁移：`alembic revision --autogenerate`，提交后通知 Dev_B pull；确保无外键顺序冲突（Dev_A 的表多为被引用方，先生成合理） |
 | 3c Repository 层 | 为 9 张表各建 Repository，放在 `app/repositories/`；提供基础 CRUD + 领域查询（如 `CustomerRepository.find_by_phone`） |
-| 3d Service 层与业务规则 | `AuthService` / `UserService` / `CustomerService` / `ContractService` / `SlaService` / `StaffService`；实现 4 个工具的业务逻辑（含幂等、超时先查状态、审计调用） |
+| 3d Service 层与业务规则 | `AuthService` / `UserService` / `CustomerService` / `ContractService` / `SlaService` / `StaffService`；实现 3 个工具的业务逻辑（含幂等、超时先查状态、审计调用） |
 | 3e 鉴权与 RBAC | 登录/登出/刷新端点、JWT 双 token + Redis 黑名单、`require_roles` 集成到 FastAPI 依赖；定义权限码常量（与 `permissions` 种子一致） |
-| 3f 工具 API 端点 | `api/v1/endpoints/` 下 `auth.py`、`customers.py`、`contracts.py`、`sla.py`、`staff.py`、`tools_a.py`；注册到 `router.py` |
+| 3f 工具 API 端点 | `api/v1/endpoints/` 下 `auth.py`、`customers.py`（`identify_customer`），并在 `tickets.py` 中贡献 `check_sla_deadline` / `recommend_assignee` 两个只读端点；注册到 `router.py` |
 | 3g 测试 | 单元测试（Service 业务规则）+ 集成测试（DB + 幂等 + RBAC 权限校验）→ 落 `tests/unit/` 与 `tests/integration/` |
 | 3h 种子数据 | 角色/权限/管理员账号/SLA 策略/示例产品的种子脚本，放在 `app/db/` 或独立 seed 模块 |
 
@@ -123,7 +124,7 @@ Dev_A 的 `check_sla_deadline` / `recommend_assignee` 需读 Dev_B 表：
 
 | 交付物 | 验收标准 |
 | --- | --- |
-| 块 2 域一 | 10 张业务表 + 2 张横切表可建、4 个工具 API 可调用、RBAC 能正确放行/拒绝、种子数据导入成功 |
+| 块 2 域一 | 10 张业务表 + 2 张横切表可建、3 个工具 API 可调用、RBAC 能正确放行/拒绝、种子数据导入成功 |
 | 块 3 Agent | 固定种子下对话端到端可复现、工具调用审计链完整可查、状态机无卡死、人工确认断点生效 |
 | 文档 | 每个工具的 OpenAPI 描述准确、关键规则同步到 ADR |
 

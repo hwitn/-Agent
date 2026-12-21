@@ -11,7 +11,7 @@
 
 | 块 | 负责内容 | 状态 |
 | --- | --- | --- |
-| 块 2 · 域二 | 工单核心 + 升级反馈 + 知识：9 张业务表 + 2 张横切表（`ticket_status_history` / `external_id_mappings`）的 ORM / 迁移 / Repository / Service / 9 个工具 API / 对应测试与种子 | ⏳ 待启动（前置：MySQL 连通 + Dev_A 先生成迁移） |
+| 块 2 · 域二 | 工单核心 + 升级反馈 + 知识：9 张业务表 + 2 张横切表（`ticket_status_history` / `external_id_mappings`）的 ORM / 迁移 / Repository / Service / 10 个工具 API / 对应测试与种子 | ⏳ 待启动（前置：MySQL 连通 + Dev_A 先生成迁移） |
 | 块 4 | RAG 知识检索：文档加载解析、分块嵌入、Chroma 向量索引、混合检索、重排与证据定位、缺失拒答 | 🔲 依赖块 2 的 `knowledge_articles` 接口 |
 
 **核心定位**：Dev_B 是「业务流水 + 知识引擎」的负责人——管住工单从创建到关闭的全生命周期状态机、服务动作与审计、以及知识库的检索能力。
@@ -31,10 +31,11 @@
 
 > `ticket_status_history` 由 Dev_B 在工单状态变更时追加写入；`external_id_mappings` 由 Dev_B 提供通用 `MappingRepository`，Dev_A 调用，双方共享。
 
-### 2.2 负责的工具 API（9 个）
+### 2.2 负责的工具 API（10 个）
 
 | 序号 | API | 用途 | 依赖表（含跨域只读） |
 | --- | --- | --- | --- |
+| 2 | `create_service_request` | 报障入库（客户报障原始入口，可衍生 0/1 工单） | `service_requests` / `customers`（只读 Dev_A） |
 | 3 | `classify_service_request` | 服务请求分类 | `service_requests` |
 | 4 | `search_support_knowledge` | 知识检索（RAG，块 4 实现） | `knowledge_articles` / `products`（只读 Dev_A） |
 | 5 | `create_ticket` | 创建工单 | `service_tickets` / `customers` / `service_contracts` / `products`（后三者只读 Dev_A） |
@@ -62,8 +63,8 @@
 | 3a ORM 建模 | 在 `app/models/` 下新建 `ticket.py`、`knowledge.py`、`crosscutting.py` 模型文件，定义 11 张表的 ORM（`ticket_status_history` / `audit_log` 类用 `AppendOnlyMixin`） |
 | 3b 迁移生成 | **后于 Dev_A**：pull Dev_A 的迁移后再 `alembic revision --autogenerate`；确保引用 Dev_A 表的外键顺序正确 |
 | 3c Repository 层 | 为 11 张表各建 Repository，放在 `app/repositories/`；提供基础 CRUD + 工单状态查询 + `TicketRepository.get_ticket_created_at` / `AssignmentRepository.count_open_tickets` 等供 Dev_A 只读调用的方法 |
-| 3d Service 层与业务规则 | `TicketService` / `RequestService` / `AssignmentService` / `ActionService` / `EscalationService` / `FeedbackService` / `KnowledgeService`；实现 9 个工具的业务逻辑 + 工单状态机校验（含幂等、超时先查状态、审计调用） |
-| 3e 鉴权与 RBAC（应用侧） | 在自己的 9 个 API 端点上应用 Dev_A 提供的 `require_roles` 依赖；引用 Dev_A 定义的权限码常量 |
+| 3d Service 层与业务规则 | `TicketService` / `RequestService` / `AssignmentService` / `ActionService` / `EscalationService` / `FeedbackService` / `KnowledgeService`；实现 10 个工具的业务逻辑 + 工单状态机校验（含幂等、超时先查状态、审计调用） |
+| 3e 鉴权与 RBAC（应用侧） | 在自己的 10 个 API 端点上应用 Dev_A 提供的 `require_roles` 依赖；引用 Dev_A 定义的权限码常量 |
 | 3f 工具 API 端点 | `api/v1/endpoints/` 下 `tickets.py`、`requests.py`、`assignments.py`、`actions.py`、`escalations.py`、`feedbacks.py`、`knowledge.py`、`tools_b.py`；注册到 `router.py` |
 | 3g 测试 | 单元测试（状态机流转、业务规则）+ 集成测试（DB + 幂等 + 权限 + 跨域只读）→ 落 `tests/unit/` 与 `tests/integration/` |
 | 3h 种子数据 | 示例工单/服务请求/派单/知识文章的种子脚本；`external_id_mappings` 示例映射 |
@@ -139,7 +140,7 @@
 
 | 交付物 | 验收标准 |
 | --- | --- |
-| 块 2 域二 | 9 张业务表 + 2 张横切表（共 11 张）可建、9 个工具 API 可调用、工单状态机合法流转全覆盖非法全拒绝、种子数据导入成功 |
+| 块 2 域二 | 9 张业务表 + 2 张横切表（共 11 张）可建、10 个工具 API 可调用、工单状态机合法流转全覆盖非法全拒绝、种子数据导入成功 |
 | 块 4 RAG | 固定知识集下检索召回准确、证据定位（文档名/版本/章节）正确、缺失/过期/冲突时正确拒答或转人工 |
 | 文档 | 每个工具的 OpenAPI 描述准确、状态机图同步到数据库设计文档、关键规则同步到 ADR |
 
