@@ -20,7 +20,7 @@ from sqlalchemy import or_
 
 from app.core.exceptions import AppError, ErrorCode
 from app.core.ids import generate_ticket_no
-from app.core.security import utcnow
+from app.core.security import as_utc_aware, utcnow
 from app.models.enums import (
     AssignmentStatus,
     ConfirmationStatus,
@@ -151,6 +151,8 @@ class TicketService(BaseService["ServiceTicket"]):
         ticket = await self._repo.get_or_404(ticket_id)
         now = utcnow()
         due_at = ticket.sla_due_at
+        if due_at is not None:
+            due_at = as_utc_aware(due_at)
         contract_level: str | None = None
         if ticket.contract_id is not None:
             contract = await self._contracts.get(ticket.contract_id)

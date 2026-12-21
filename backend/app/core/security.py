@@ -25,6 +25,17 @@ def utcnow() -> datetime:
     return datetime.now(UTC)
 
 
+def as_utc_aware(value: datetime) -> datetime:
+    """将可能为 naive 的时间统一为 UTC 感知时间。
+
+    数据库列 ``UTC_DATETIME`` 为无时区类型，MySQL 读回的是 naive wall-clock；
+    而 ``utcnow()`` / ``compute_sla_deadline`` 产出 aware 时间。跨 DB 边界比较前
+    必须先归一，否则 ``TypeError: can't compare offset-naive and offset-aware``。
+    约定：naive 值一律按 UTC 解释（见 base.py「应用层按 UTC 读写」）。
+    """
+    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+
+
 def hash_password(password: str) -> str:
     return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 

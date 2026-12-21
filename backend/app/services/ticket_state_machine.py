@@ -21,7 +21,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 from app.core.exceptions import AppError, ErrorCode
-from app.core.security import utcnow
+from app.core.security import as_utc_aware, utcnow
 from app.models.enums import (
     AssignmentStatus,
     ContractStatus,
@@ -157,8 +157,11 @@ def compute_sla_deadline(started_at: datetime, minutes: int) -> datetime:
 
 
 def is_sla_breached(due_at: datetime | None, now: datetime | None = None) -> bool:
-    """是否已超 SLA 时限；``due_at`` 为空视为不考核（不违约）。"""
+    """是否已超 SLA 时限；``due_at`` 为空视为不考核（不违约）。
+
+    ``due_at`` 可能来自无时区数据库列（naive），比较前统一归一为 UTC 感知时间。
+    """
     if due_at is None:
         return False
-    current = now or utcnow()
-    return current > due_at
+    current = as_utc_aware(now) if now is not None else utcnow()
+    return current > as_utc_aware(due_at)
