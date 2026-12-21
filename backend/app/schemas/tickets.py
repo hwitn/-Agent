@@ -171,6 +171,17 @@ class ServiceRequestCreate(BaseModel):
     idempotency_key: str | None = Field(default=None, max_length=64)
 
 
+# ---------------- 报障分类 ----------------
+
+
+class RequestClassify(BaseModel):
+    """服务请求分类入参（工具 3：classify_service_request）。"""
+
+    lock_version: int
+    category: str = Field(min_length=1, max_length=16)
+    priority: str = Field(min_length=1, max_length=16)
+
+
 # ---------------- 工单消息 ----------------
 
 

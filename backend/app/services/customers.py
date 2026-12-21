@@ -23,7 +23,7 @@ from app.repositories.customers import (
     SlaPolicyRepository,
 )
 from app.repositories.master import ProductRepository
-from app.services.audit import AuditService
+from app.services.audit import AuditService, snapshot
 from app.services.base import BaseService
 
 if TYPE_CHECKING:
@@ -67,6 +67,44 @@ class CustomerService(BaseService["Customer"]):
         super().__init__(session, principal)
         self._repo = CustomerRepository(session)
         self._audit = AuditService(session)
+        self._contracts = ServiceContractRepository(session)
+
+    async def identify(
+        self,
+        *,
+        customer_no: str | None = None,
+        contact_phone: str | None = None,
+        contract_no: str | None = None,
+        customer_name: str | None = None,
+    ) -> dict[str, Any] | None:
+        """按多维度识别客户（工具 1：identify_customer）。
+
+        命中优先级：客户编码 → 联系电话 → 合同编号 → 客户名称（精确）。
+        命中后附带该客户全部合同（按结束日期倒序），便于坐席一次性掌握服务范围。
+        未命中返回 ``None``，由端点转为 404。
+        """
+        customer: Customer | None = None
+        if customer_no:
+            customer = await self._repo.get_by_customer_no(customer_no)
+        if customer is None and contact_phone:
+            customer = await self._repo.get_by_contact_phone(contact_phone)
+        if customer is None and contract_no:
+            contract = await self._contracts.get_by_contract_no(contract_no)
+            if contract is not None:
+                customer = await self._repo.get(contract.customer_id)
+        if customer is None and customer_name:
+            page = await self._repo.list(
+                page=1, page_size=1, filters=[Customer.customer_name == customer_name]
+            )
+            if page.total > 0:
+                customer = page.items[0]
+        if customer is None:
+            return None
+        contracts = await self._contracts.list_by_customer_id(customer.id)
+        return {
+            "customer": snapshot(customer),
+            "contracts": [snapshot(c) for c in contracts],
+        }
 
     async def create(self, payload: CustomerCreate) -> Customer:
         if await self._repo.get_by_customer_no(payload.customer_no) is not None:

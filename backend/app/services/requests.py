@@ -151,6 +151,34 @@ class ServiceRequestService(BaseService["ServiceRequest"]):
         )
         return updated
 
+    async def classify(
+        self, request_id: int, category: str, priority: str, lock_version: int
+    ) -> ServiceRequest:
+        """服务请求分类（工具 3：classify_service_request）。
+
+        写入 ``category`` / ``priority`` 并将状态置为 ``TRIAGED``；分类与优先级
+        经枚举校验，乐观锁防止并发覆盖。
+        """
+        if category not in enum_values(TicketCategory):
+            raise AppError(ErrorCode.BUSINESS_ERROR, f"非法工单类别: {category}")
+        if priority not in enum_values(TicketPriority):
+            raise AppError(ErrorCode.BUSINESS_ERROR, f"非法工单优先级: {priority}")
+        before, _ = await self._repo.get_by_id_optimistic(request_id)
+        updated = await self._repo.update(
+            request_id,
+            {
+                "category": category,
+                "priority": priority,
+                "request_status": RequestStatus.TRIAGED.value,
+                "updated_by": self._operator,
+            },
+            lock_version,
+        )
+        await self._audit.record(
+            "service_request", request_id, "classify", self._operator, before=before, after=updated
+        )
+        return updated
+
     @staticmethod
     def _validate_payload(payload: ServiceRequestCreate) -> None:
         if payload.channel not in enum_values(RequestChannel):

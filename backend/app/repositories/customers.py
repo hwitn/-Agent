@@ -69,3 +69,20 @@ class ServiceContractRepository(BaseRepository[ServiceContract]):
             .scalars()
             .all()
         )
+
+    async def get_by_contract_no(self, contract_no: str) -> ServiceContract | None:
+        stmt = (
+            select(ServiceContract)
+            .where(ServiceContract.contract_no == contract_no)
+            .where(ServiceContract.is_deleted.is_(False))
+        )
+        return await self.session.scalar(stmt)
+
+    async def list_by_customer_id(self, customer_id: int) -> list[ServiceContract]:
+        stmt = (
+            select(ServiceContract)
+            .where(ServiceContract.customer_id == customer_id)
+            .where(ServiceContract.is_deleted.is_(False))
+            .order_by(ServiceContract.end_date.desc())
+        )
+        return list((await self.session.execute(stmt)).scalars().all())

@@ -142,6 +142,32 @@ class TicketService(BaseService["ServiceTicket"]):
         await self._repo.get_or_404(ticket_id)
         return await self._messages.list_by_ticket_id(ticket_id)
 
+    async def check_sla(self, ticket_id: int) -> dict[str, Any]:
+        """查询工单 SLA 时限与是否超时（工具 13：check_sla_deadline）。
+
+        复用创建时已落库的 ``sla_due_at``，并回填合同等级，供坐席 / Agent 判断
+        是否需要升级或催办。
+        """
+        ticket = await self._repo.get_or_404(ticket_id)
+        now = utcnow()
+        due_at = ticket.sla_due_at
+        contract_level: str | None = None
+        if ticket.contract_id is not None:
+            contract = await self._contracts.get(ticket.contract_id)
+            if contract is not None:
+                contract_level = contract.contract_level
+        return {
+            "ticket_id": ticket.id,
+            "ticket_no": ticket.ticket_no,
+            "ticket_status": ticket.ticket_status,
+            "ticket_priority": ticket.ticket_priority,
+            "contract_level": contract_level,
+            "sla_policy_id": ticket.sla_policy_id,
+            "sla_due_at": due_at.isoformat() if due_at is not None else None,
+            "is_overdue": due_at is not None and due_at < now,
+            "checked_at": now.isoformat(),
+        }
+
     # ---------------- 写：创建 / 更新 ----------------
 
     async def create(self, payload: TicketCreate) -> ServiceTicket:
