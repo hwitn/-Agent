@@ -58,6 +58,15 @@ class Settings(BaseSettings):
     jwt_access_token_expire_minutes: int = 30
     jwt_refresh_token_expire_days: int = 7
 
+    # ===== DeepSeek LLM（见 ADR-0004 / 阶段4 Agent 编排）=====
+    deepseek_api_key: str = ""
+    deepseek_base_url: str = "https://api.deepseek.com"
+    deepseek_model: str = "deepseek-chat"
+    deepseek_embedding_model: str = "deepseek-embed"
+
+    # ===== 本地模型（RAG 向量检索，阶段5；模型已由环境预下载，见 BAAI/bge-*）=====
+    local_models_dir: str = ""
+
     # ===== 向量库 Chroma（见 ADR-0003）=====
     chroma_persist_dir: str = str(BACKEND_ROOT / "chroma_data")
 
